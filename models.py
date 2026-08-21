@@ -32,6 +32,7 @@ class Appointment(db.Model):
     reason = db.Column(db.String(200))
     status = db.Column(db.String(20), default='scheduled')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    due_date = db.Column(db.Date, nullable=True)
 
     def to_dict(self):
         return {
@@ -41,5 +42,6 @@ class Appointment(db.Model):
             'start_time': self.start_time.isoformat(),
             'end_time': self.end_time.isoformat(),
             'reason': self.reason,
-            'status': self.status
+            'status': self.status,
+            'due_date': self.due_date.isoformat() if self.due_date else None
         }

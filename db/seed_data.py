@@ -59,17 +59,22 @@ def seed():
             day_offset = i // 4
             hour_offset = (i % 4) * 1
             start = base + timedelta(days=day_offset, hours=hour_offset)
+            # every third appointment carries a due_date; the rest leave it unset
+            due_date = (start + timedelta(days=7)).date() if i % 3 == 0 else None
             appts.append(Appointment(
                 patient_id=patients[pat_idx].id,
                 doctor_id=doctors[doc_idx].id,
                 start_time=start,
                 end_time=start + timedelta(minutes=30),
                 reason=reasons[i % len(reasons)],
-                status='scheduled'
+                status='scheduled',
+                due_date=due_date
             ))
         db.session.add_all(appts)
         db.session.commit()
-        print(f"Seeded: {len(doctors)} doctors, {len(patients)} patients, {len(appts)} appointments")
+        with_due = sum(1 for a in appts if a.due_date is not None)
+        print(f"Seeded: {len(doctors)} doctors, {len(patients)} patients, {len(appts)} appointments "
+              f"({with_due} with a due_date, {len(appts) - with_due} without)")
 
 if __name__ == '__main__':
     seed()

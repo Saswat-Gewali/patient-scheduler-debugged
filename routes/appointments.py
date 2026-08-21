@@ -3,7 +3,7 @@ from extensions import db
 from models import Appointment, Doctor, Patient
 from utils.conflict import check_overlap
 from sqlalchemy.orm import joinedload
-from datetime import datetime
+from datetime import datetime, date
 
 appointments_bp = Blueprint('appointments', __name__)
 
@@ -47,6 +47,12 @@ def create_appointment():
         return jsonify({'data': None, 'error': 'Invalid datetime format. Use ISO 8601.', 'status': 400}), 400
     if end <= start:
         return jsonify({'data': None, 'error': 'end_time must be after start_time', 'status': 400}), 400
+    due_date = None
+    if data.get('due_date') is not None:
+        try:
+            due_date = date.fromisoformat(data['due_date'])
+        except (ValueError, TypeError):
+            return jsonify({'data': None, 'error': 'Invalid due_date format. Use ISO 8601 date (YYYY-MM-DD).', 'status': 400}), 400
     if check_overlap(data['doctor_id'], start, end):
         return jsonify({'data': None, 'error': 'Time slot conflicts with existing appointment', 'status': 409}), 409
     appt = Appointment(
@@ -55,7 +61,8 @@ def create_appointment():
         start_time=start,
         end_time=end,
         reason=data.get('reason', ''),
-        status='scheduled'
+        status='scheduled',
+        due_date=due_date
     )
     db.session.add(appt)
     db.session.commit()
@@ -72,6 +79,13 @@ def reschedule_appointment(appt_id):
         new_end = datetime.fromisoformat(data['end_time'])
     except (ValueError, KeyError):
         return jsonify({'data': None, 'error': 'Invalid or missing datetime fields', 'status': 400}), 400
+    due_date_provided = 'due_date' in data
+    new_due_date = None
+    if due_date_provided and data['due_date'] is not None:
+        try:
+            new_due_date = date.fromisoformat(data['due_date'])
+        except (ValueError, TypeError):
+            return jsonify({'data': None, 'error': 'Invalid due_date format. Use ISO 8601 date (YYYY-MM-DD).', 'status': 400}), 400
     # BUG 1: condition inverted — conflict check result is negated
     # Should be: if check_overlap(...): return 409
     # Bug: if NOT check_overlap(...): return 409  ← always blocks valid reschedules
@@ -79,6 +93,8 @@ def reschedule_appointment(appt_id):
         return jsonify({'data': None, 'error': 'New time slot conflicts with existing appointment', 'status': 409}), 409
     appt.start_time = new_start
     appt.end_time = new_end
+    if due_date_provided:
+        appt.due_date = new_due_date
     db.session.commit()
     return jsonify({'data': appt.to_dict(), 'error': None, 'status': 200})
 
