@@ -35,3 +35,19 @@ def get_doctor_slots(doctor_id):
         'data': {'doctor': doctor.to_dict(), 'booked_slots': [a.to_dict() for a in appointments]},
         'error': None, 'status': 200
     })
+
+@doctors_bp.route('/doctors/<int:doctor_id>', methods=['DELETE'])
+def delete_doctor(doctor_id):
+    doctor = Doctor.query.get(doctor_id)
+    if not doctor:
+        return jsonify({'data': None, 'error': 'Doctor not found', 'status': 404}), 404
+    active_count = Appointment.query.filter_by(doctor_id=doctor_id, status='scheduled').count()
+    if active_count:
+        return jsonify({
+            'data': None,
+            'error': f'Doctor has {active_count} active appointment(s). Reassign or cancel them before deleting.',
+            'status': 409
+        }), 409
+    db.session.delete(doctor)
+    db.session.commit()
+    return jsonify({'data': {'id': doctor_id, 'deleted': True}, 'error': None, 'status': 200})
