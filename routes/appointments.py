@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app import db
+from extensions import db
 from models import Appointment, Doctor, Patient
 from utils.conflict import check_overlap
 from datetime import datetime
